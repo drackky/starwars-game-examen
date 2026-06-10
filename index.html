@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Star Wars: Persecución en el Espacio</title>
+    <script src="https://unpkg.com/phaser@3.60.0/dist/phaser.min.js"></script>
+    <style>
+        body { margin: 0; background-color: #000; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+        canvas { box-shadow: 0 0 20px rgba(0, 150, 255, 0.5); }
+    </style>
+</head>
+<body>
+<script>
+
+// ── 1. VARIABLES GLOBALES ─────────────────────────────────
+let xWing, tieFighter, asteroides, fondo, cursores;
+let puntuacion = 0, textoPuntuacion, textoGameOver, textoReiniciar, btnMenu;
+let juegoTerminado = false;
+let velocidadFondo = 3;
+let balas;
+let vida = 3;
+let textoVida;
+let audioCtx;
+
+// ── 2. FUNCIONES DE GRÁFICOS ──────────────────────────────
+function crearGraficoEspacio() {
+    let canvas = document.createElement('canvas');
+    canvas.width = 800; canvas.height = 600;
+    let ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#050510'; ctx.fillRect(0, 0, 800, 600);
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 80; i++) {
+        ctx.fillRect(Math.random()*800, Math.random()*600, Math.random()*2+1, Math.random()*2+1);
+    }
+    return canvas;
+}
+
+
+function crearGraficoAsteroide() {
+    let canvas = document.createElement('canvas');
+    canvas.width = 50; canvas.height = 50;
+    let ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#5a4d41';
+    ctx.beginPath();
+    ctx.moveTo(25, 5); ctx.lineTo(42, 12); ctx.lineTo(45, 32);
+    ctx.lineTo(32, 45); ctx.lineTo(12, 40); ctx.lineTo(5, 22);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3c332a';
+    ctx.beginPath(); ctx.arc(20, 20, 5, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(32, 32, 4, 0, Math.PI*2); ctx.fill();
+    return canvas;
+}
+
+// ── 3. FUNCIONES DE JUEGO ─────────────────────────────────
+function generarAsteroide() {
+    if (juegoTerminado) return;
+    let x = Phaser.Math.Between(50, 750);
+    let asteroide = asteroides.create(x, -50, 'asteroide');
+    asteroide.setVelocityY(Phaser.Math.Between(200, 400));
+    asteroide.setAngularVelocity(Phaser.Math.Between(-100, 100));
+    asteroide.setCircle(20);
+}
+
+function chocarFrenazo(jugador, asteroide) {
+    asteroide.destroy();
+    jugador.y += 40;
+    this.cameras.main.shake(200, 0.02);
+    sonarColision();                   // ← aquí
+
+    vida -= 1;
+    if (vida === 2) textoVida.setText('❤️ ❤️ 🖤');
+    if (vida === 1) textoVida.setText('❤️ 🖤 🖤');
+    if (vida <= 0)  {
+        textoVida.setText('🖤 🖤 🖤');
+        atraparJugador.call(this, tieFighter, jugador);
+    }
+}
+function crearGraficoBala() {
+    let canvas = document.createElement('canvas');
+    canvas.width = 6; canvas.height = 16;
+    let ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#00ffff';
+    ctx.fillRect(0, 0, 6, 16);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(1, 0, 4, 4);
+    return canvas;
+    }
+function atraparJugador(enemigo, jugador) {
+    this.physics.pause();
+    juegoTerminado = true;
+    sonarMuerte();                     // ← aquí
+    textoGameOver.setVisible(true);
+    textoReiniciar.setVisible(true);
+    btnMenu.setVisible(true);
+}
+
+function reiniciarJuego() {
+    juegoTerminado = false;
+    textoGameOver.setVisible(false);
+    textoReiniciar.setVisible(false);
+    btnMenu.setVisible(false);
+    puntuacion = 0;
+    xWing.setPosition(400, 450);
+    tieFighter.setPosition(400, 550);
+    asteroides.clear(true, true);
+    this.physics.resume();
+    vida = 3;                           // ← aquí
+    textoVida.setText('❤️ ❤️ ❤️');
+}
+// funcionos de sonido
+function sonarDisparo() {
+    let o = audioCtx.createOscillator();
+    let g = audioCtx.createGain();
+    o.connect(g); g.connect(audioCtx.destination);
+    o.frequency.setValueAtTime(880, audioCtx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.1);
+    g.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+    o.start(); o.stop(audioCtx.currentTime + 0.1);
+}
+
+function sonarExplosion() {
+    let o = audioCtx.createOscillator();
+    let g = audioCtx.createGain();
+    o.type = 'sawtooth';
+    o.connect(g); g.connect(audioCtx.destination);
+    o.frequency.setValueAtTime(150, audioCtx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.3);
+    g.gain.setValueAtTime(0.5, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+    o.start(); o.stop(audioCtx.currentTime + 0.3);
+}
+
+function sonarMuerte() {
+    let notas = [440, 350, 260, 180];
+    notas.forEach((freq, i) => {
+        let o = audioCtx.createOscillator();
+        let g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.15);
+        g.gain.setValueAtTime(0.4, audioCtx.currentTime + i * 0.15);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.15 + 0.14);
+        o.start(audioCtx.currentTime + i * 0.15);
+        o.stop(audioCtx.currentTime + i * 0.15 + 0.14);
+    });
+}
+
+function sonarColision() {
+    let o = audioCtx.createOscillator();
+    let g = audioCtx.createGain();
+    o.type = 'square';
+    o.connect(g); g.connect(audioCtx.destination);
+    o.frequency.setValueAtTime(200, audioCtx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.2);
+    g.gain.setValueAtTime(0.4, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+    o.start(); o.stop(audioCtx.currentTime + 0.2);
+}
+
+// ── 4. ESCENA MENÚ ────────────────────────────────────────
+class MenuScene extends Phaser.Scene {
+    constructor() {
+        super({ key: 'MenuScene' });
+    }
+    create() {
+
+        this.textures.addCanvas('espacioMenu', crearGraficoEspacio());
+        this.add.image(400, 300, 'espacioMenu');
+
+        this.add.text(400, 150, 'STAR WARS', {
+            fontSize: '52px', fill: '#FFE81F',
+            fontFamily: 'Courier', stroke: '#000', strokeThickness: 6
+        }).setOrigin(0.5);
+
+        this.add.text(400, 220, 'Persecución en el Espacio', {
+            fontSize: '20px', fill: '#aaaaaa', fontFamily: 'Courier'
+        }).setOrigin(0.5);
+
+        const btnJugar = this.add.text(400, 340, '▶  JUGAR', {
+            fontSize: '32px', fill: '#ffffff', fontFamily: 'Courier',
+            backgroundColor: '#1a3a6a', padding: { x: 20, y: 10 }
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+        btnJugar.on('pointerover',  () => btnJugar.setStyle({ fill: '#FFE81F' }));
+        btnJugar.on('pointerout',   () => btnJugar.setStyle({ fill: '#ffffff' }));
+        btnJugar.on('pointerdown',  () => this.scene.start('GameScene'));
+
+        this.add.text(400, 480, '← → ↑ ↓  para mover · Evita el TIE Fighter', {
+            fontSize: '14px', fill: '#666666', fontFamily: 'Courier'
+        }).setOrigin(0.5);
+    }
+}
+
+// ── 5. ESCENA JUEGO ───────────────────────────────────────
+class GameScene extends Phaser.Scene {
+    constructor() {
+        super({ key: 'GameScene' });
+    }
+   preload() {
+    this.textures.addCanvas('espacio', crearGraficoEspacio());
+    this.textures.addCanvas('asteroide', crearGraficoAsteroide());
+    this.load.image('xwing', 'xwing.png');
+    this.load.image('tie', 'tie-fi.png');
+    this.textures.addCanvas('bala', crearGraficoBala());
+    } 
+    create() {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        fondo = this.add.tileSprite(400, 300, 800, 600, 'espacio');
+        textoVida = this.add.text(16, 50, '❤️ ❤️ ❤️', {
+           fontSize: '24px', fontFamily: 'Courier'
+        });
+        xWing = this.physics.add.sprite(400, 450, 'xwing');
+        xWing.setDisplaySize(60, 60);        // ← ancho, alto en píxeles
+        xWing.setCollideWorldBounds(true);
+        xWing.setBodySize(40, 40);
+
+        tieFighter = this.physics.add.sprite(400, 550, 'tie');
+        tieFighter.setDisplaySize(60, 60);   // ← mismo para el TIE
+        tieFighter.setCollideWorldBounds(true);
+
+        asteroides = this.physics.add.group();
+        this.time.addEvent({ delay: 1000, callback: generarAsteroide, callbackScope: this, loop: true });
+   
+        balas = this.physics.add.group();
+        this.input.keyboard.on('keydown-SPACE', () => {
+        if (juegoTerminado) return;
+        sonarDisparo();                    // ← aquí
+        let bala = balas.create(xWing.x, xWing.y - 30, 'bala');
+        bala.setVelocityY(-500);
+        bala.setDisplaySize(6, 16);
+    });  
+        this.physics.add.collider(balas, asteroides, (bala, asteroide) => {
+         bala.destroy();
+          asteroide.destroy();
+          sonarExplosion();                  // ← aquí
+          puntuacion += 50;
+          this.cameras.main.shake(100, 0.01);
+        }, null, this);
+        cursores = this.input.keyboard.createCursorKeys();
+        puntuacion = 0;
+        juegoTerminado = false;
+
+        textoPuntuacion = this.add.text(16, 16, 'Distancia: 0m', {
+            fontSize: '24px', fill: '#fff', fontFamily: 'Courier'
+        });
+        textoGameOver = this.add.text(400, 260, 'GAME OVER', {
+            fontSize: '48px', fill: '#ff0000', fontFamily: 'Courier'
+        }).setOrigin(0.5).setVisible(false);
+
+        textoReiniciar = this.add.text(400, 330, 'ESPACIO para reiniciar', {
+            fontSize: '22px', fill: '#ffffff', fontFamily: 'Courier'
+        }).setOrigin(0.5).setVisible(false);
+
+        btnMenu = this.add.text(400, 380, '← Volver al Menú', {
+            fontSize: '20px', fill: '#aaaaaa', fontFamily: 'Courier'
+        }).setOrigin(0.5).setVisible(false).setInteractive({ useHandCursor: true });
+
+        btnMenu.on('pointerover',  () => btnMenu.setStyle({ fill: '#FFE81F' }));
+        btnMenu.on('pointerout',   () => btnMenu.setStyle({ fill: '#aaaaaa' }));
+        btnMenu.on('pointerdown',  () => this.scene.start('MenuScene'));
+
+        this.physics.add.collider(xWing, asteroides, chocarFrenazo, null, this);
+        this.physics.add.overlap(tieFighter, xWing, atraparJugador, null, this);
+    }
+    update() {
+        if (juegoTerminado) {
+            if (cursores.space.isDown) reiniciarJuego.call(this);
+            return;
+        }
+        fondo.tilePositionY -= velocidadFondo;
+        puntuacion += 1;
+        textoPuntuacion.setText('Distancia: ' + puntuacion + 'm');
+
+        xWing.setVelocity(0);
+        if (cursores.left.isDown)       xWing.setVelocityX(-300);
+        else if (cursores.right.isDown) xWing.setVelocityX(300);
+        if (cursores.up.isDown)         xWing.setVelocityY(-200);
+        else if (cursores.down.isDown)  xWing.setVelocityY(200);
+
+        if (tieFighter.x < xWing.x - 10)      tieFighter.setVelocityX(150);
+        else if (tieFighter.x > xWing.x + 10) tieFighter.setVelocityX(-150);
+        else                                   tieFighter.setVelocityX(0);
+
+        let distanciaY = xWing.y - tieFighter.y;
+        if (distanciaY > 80) tieFighter.setVelocityY(-50);
+        else tieFighter.setVelocityY(xWing.body.velocity.y);
+
+        asteroides.children.iterate(function (a) {
+            if (a && a.y > 650) a.destroy();
+        });
+    }
+}
+
+// ── 6. CONFIG E INICIO (siempre al final) ─────────────────
+const config = {
+    type: Phaser.AUTO,
+    width: 800,
+    height: 600,
+    physics: { default: 'arcade', arcade: { gravity: { y: 0 }, debug: false } },
+    scene: [MenuScene, GameScene]
+};
+
+const game = new Phaser.Game(config);
+
+</script>
+</body>
+</html>
