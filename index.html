@@ -22,6 +22,14 @@ let balas;
 let vida = 3;
 let textoVida;
 let audioCtx;
+let estrellaMuerte;
+let vidaEstrella = 15;
+let textoVidaEstrella;
+let estrellaActiva = false;
+let estrellaInvencible = false;
+let juegoGanado = false;
+let textoGanaste;
+let vecesDestruida = 0;
 
 // ── 2. FUNCIONES DE GRÁFICOS ──────────────────────────────
 function crearGraficoEspacio() {
@@ -35,7 +43,6 @@ function crearGraficoEspacio() {
     }
     return canvas;
 }
-
 
 function crearGraficoAsteroide() {
     let canvas = document.createElement('canvas');
@@ -52,30 +59,6 @@ function crearGraficoAsteroide() {
     return canvas;
 }
 
-// ── 3. FUNCIONES DE JUEGO ─────────────────────────────────
-function generarAsteroide() {
-    if (juegoTerminado) return;
-    let x = Phaser.Math.Between(50, 750);
-    let asteroide = asteroides.create(x, -50, 'asteroide');
-    asteroide.setVelocityY(Phaser.Math.Between(200, 400));
-    asteroide.setAngularVelocity(Phaser.Math.Between(-100, 100));
-    asteroide.setCircle(20);
-}
-
-function chocarFrenazo(jugador, asteroide) {
-    asteroide.destroy();
-    jugador.y += 40;
-    this.cameras.main.shake(200, 0.02);
-    sonarColision();                   // ← aquí
-
-    vida -= 1;
-    if (vida === 2) textoVida.setText('❤️ ❤️ 🖤');
-    if (vida === 1) textoVida.setText('❤️ 🖤 🖤');
-    if (vida <= 0)  {
-        textoVida.setText('🖤 🖤 🖤');
-        atraparJugador.call(this, tieFighter, jugador);
-    }
-}
 function crearGraficoBala() {
     let canvas = document.createElement('canvas');
     canvas.width = 6; canvas.height = 16;
@@ -85,30 +68,30 @@ function crearGraficoBala() {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(1, 0, 4, 4);
     return canvas;
-    }
-function atraparJugador(enemigo, jugador) {
-    this.physics.pause();
-    juegoTerminado = true;
-    sonarMuerte();                     // ← aquí
-    textoGameOver.setVisible(true);
-    textoReiniciar.setVisible(true);
-    btnMenu.setVisible(true);
 }
 
-function reiniciarJuego() {
-    juegoTerminado = false;
-    textoGameOver.setVisible(false);
-    textoReiniciar.setVisible(false);
-    btnMenu.setVisible(false);
-    puntuacion = 0;
-    xWing.setPosition(400, 450);
-    tieFighter.setPosition(400, 550);
-    asteroides.clear(true, true);
-    this.physics.resume();
-    vida = 3;                           // ← aquí
-    textoVida.setText('❤️ ❤️ ❤️');
+function crearGraficoEstrella() {
+    let canvas = document.createElement('canvas');
+    canvas.width = 120; canvas.height = 120;
+    let ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#444444';
+    ctx.beginPath(); ctx.arc(60, 60, 55, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#222222'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(5, 60); ctx.lineTo(115, 60); ctx.stroke();
+    ctx.fillStyle = '#222222';
+    ctx.beginPath(); ctx.arc(35, 40, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#00ff00';
+    ctx.beginPath(); ctx.arc(35, 40, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#333333'; ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.arc(60, 60, 20 + i * 8, 0, Math.PI * 0.5);
+        ctx.stroke();
+    }
+    return canvas;
 }
-// funcionos de sonido
+
+// ── 3. FUNCIONES DE SONIDO ────────────────────────────────
 function sonarDisparo() {
     let o = audioCtx.createOscillator();
     let g = audioCtx.createGain();
@@ -158,13 +141,160 @@ function sonarColision() {
     o.start(); o.stop(audioCtx.currentTime + 0.2);
 }
 
-// ── 4. ESCENA MENÚ ────────────────────────────────────────
+// ── 4. FUNCIONES DE JUEGO ─────────────────────────────────
+function generarAsteroide() {
+    if (juegoTerminado) return;
+    let x = Phaser.Math.Between(50, 750);
+    let asteroide = asteroides.create(x, -50, 'asteroide');
+    asteroide.setVelocityY(Phaser.Math.Between(200, 400));
+    asteroide.setAngularVelocity(Phaser.Math.Between(-100, 100));
+    asteroide.setCircle(20);
+}
+
+function chocarFrenazo(jugador, asteroide) {
+    asteroide.destroy();
+    jugador.y += 40;
+    this.cameras.main.shake(200, 0.02);
+    sonarColision();
+    vida -= 1;
+    if (vida === 2) textoVida.setText('❤️ ❤️ 🖤');
+    if (vida === 1) textoVida.setText('❤️ 🖤 🖤');
+    if (vida <= 0) {
+        textoVida.setText('🖤 🖤 🖤');
+        atraparJugador.call(this, tieFighter, jugador);
+    }
+}
+
+function atraparJugador(enemigo, jugador) {
+    this.physics.pause();
+    juegoTerminado = true;
+    sonarMuerte();
+    textoGameOver.setVisible(true);
+    textoReiniciar.setVisible(true);
+    btnMenu.setVisible(true);
+}
+
+function activarEstrella(scene) {
+    estrellaActiva = true;
+    vidaEstrella = 3;
+    estrellaMuerte.setPosition(800, 80);
+    estrellaMuerte.setActive(true).setVisible(true);
+    estrellaMuerte.setVelocityX(-60);
+    textoVidaEstrella.setVisible(true);
+    actualizarTextoEstrella();
+    scene.cameras.main.shake(500, 0.02);
+}
+
+function actualizarTextoEstrella() {
+    let barras = '█'.repeat(vidaEstrella) + '░'.repeat(3 - vidaEstrella);
+    textoVidaEstrella.setText('ESTRELLA: ' + barras + ' ' + vidaEstrella + '/15');
+    if (vidaEstrella > 10)     textoVidaEstrella.setStyle({ fill: '#00ff00' });
+    else if (vidaEstrella > 5) textoVidaEstrella.setStyle({ fill: '#ffaa00' });
+    else                       textoVidaEstrella.setStyle({ fill: '#ff0000' });
+}
+
+function golpearEstrella(bala, estrella) {
+    if (estrellaInvencible) {
+        bala.destroy();
+        return;
+    }
+    bala.destroy();
+    sonarExplosion();
+    vidaEstrella -= 1;
+    actualizarTextoEstrella();
+    estrellaInvencible = true;
+    estrella.setAlpha(0.3);
+
+    let scene = estrella.scene;
+
+    scene.time.delayedCall(1000, () => {
+        estrellaInvencible = false;
+        if (estrella.active) estrella.setAlpha(1);
+    });
+
+    if (vidaEstrella <= 0) {
+        destruirEstrella(scene);  // ← sin .call, pasamos scene como parámetro
+    }
+}
+
+function destruirEstrella(scene) {  // ← recibe scene como parámetro
+    sonarExplosion();
+    scene.cameras.main.shake(300, 0.03);
+
+    vecesDestruida += 1;
+
+    if (vecesDestruida >= 3) {
+        estrellaMuerte.setActive(false).setVisible(false);
+        textoVidaEstrella.setVisible(false);
+        estrellaActiva = false;
+        juegoGanado = true;
+        scene.physics.pause();
+        sonarMuerte();
+        textoGanaste.setVisible(true);
+        btnMenu.setVisible(true);
+        return;
+    }
+
+    // Parpadeo
+    let parpadeos = 0;
+    scene.time.addEvent({
+        delay: 100,
+        repeat: 9,
+        callback: () => {
+            parpadeos++;
+            estrellaMuerte.setAlpha(parpadeos % 2 === 0 ? 1 : 0.1);
+        }
+    });
+
+    // Desaparece y reaparece
+    scene.time.delayedCall(1100, () => {
+        estrellaMuerte.setActive(false).setVisible(false);
+        estrellaActiva = false;
+        estrellaInvencible = false;
+        vidaEstrella = 15;
+        textoVidaEstrella.setVisible(false);
+
+        let aviso = scene.add.text(400, 300, '¡La Estrella de la Muerte regresa!', {
+            fontSize: '22px', fill: '#ff4400',
+            fontFamily: 'Courier', stroke: '#000', strokeThickness: 4
+        }).setOrigin(0.5);
+
+        scene.time.delayedCall(3000, () => {
+            aviso.destroy();
+            activarEstrella(scene);
+        });
+    });
+}
+
+function reiniciarJuego() {
+    juegoTerminado = false;
+    juegoGanado = false;
+    estrellaActiva = false;
+    estrellaInvencible = false;
+    vidaEstrella = 15;
+    vida = 3;
+    puntuacion = 0;
+    textoGameOver.setVisible(false);
+    textoReiniciar.setVisible(false);
+    textoGanaste.setVisible(false);
+    btnMenu.setVisible(false);
+    textoVida.setText('❤️ ❤️ ❤️');
+    textoVidaEstrella.setVisible(false);
+    xWing.setPosition(400, 450);
+    tieFighter.setPosition(400, 550);
+    estrellaMuerte.setActive(false).setVisible(false);
+    asteroides.clear(true, true);
+    balas.clear(true, true);
+    this.physics.resume();
+    vecesDestruida = 0;
+}
+
+// ── 5. ESCENA MENÚ ────────────────────────────────────────
 class MenuScene extends Phaser.Scene {
     constructor() {
         super({ key: 'MenuScene' });
     }
     create() {
-
         this.textures.addCanvas('espacioMenu', crearGraficoEspacio());
         this.add.image(400, 300, 'espacioMenu');
 
@@ -186,65 +316,99 @@ class MenuScene extends Phaser.Scene {
         btnJugar.on('pointerout',   () => btnJugar.setStyle({ fill: '#ffffff' }));
         btnJugar.on('pointerdown',  () => this.scene.start('GameScene'));
 
-        this.add.text(400, 480, '← → ↑ ↓  para mover · Evita el TIE Fighter', {
+        this.add.text(400, 480, '← → ↑ ↓  mover  ·  ESPACIO disparar  ·  Evita el TIE Fighter', {
             fontSize: '14px', fill: '#666666', fontFamily: 'Courier'
         }).setOrigin(0.5);
     }
 }
 
-// ── 5. ESCENA JUEGO ───────────────────────────────────────
+// ── 6. ESCENA JUEGO ───────────────────────────────────────
 class GameScene extends Phaser.Scene {
     constructor() {
         super({ key: 'GameScene' });
     }
-   preload() {
-    this.textures.addCanvas('espacio', crearGraficoEspacio());
-    this.textures.addCanvas('asteroide', crearGraficoAsteroide());
-    this.load.image('xwing', 'xwing.png');
-    this.load.image('tie', 'tie-fi.png');
-    this.textures.addCanvas('bala', crearGraficoBala());
-    } 
+
+    preload() {
+        this.textures.addCanvas('espacio',    crearGraficoEspacio());
+        this.textures.addCanvas('asteroide',  crearGraficoAsteroide());
+        this.textures.addCanvas('bala',       crearGraficoBala());
+        this.textures.addCanvas('estrella',   crearGraficoEstrella());
+        this.load.image('xwing', 'xwing.png');
+        this.load.image('tie',   'tie-fi.png');
+    }
+
     create() {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
+        // ── Fondo ──────────────────────────────────────────
         fondo = this.add.tileSprite(400, 300, 800, 600, 'espacio');
-        textoVida = this.add.text(16, 50, '❤️ ❤️ ❤️', {
-           fontSize: '24px', fontFamily: 'Courier'
-        });
+
+        // ── Sprites ────────────────────────────────────────
         xWing = this.physics.add.sprite(400, 450, 'xwing');
-        xWing.setDisplaySize(60, 60);        // ← ancho, alto en píxeles
+        xWing.setDisplaySize(60, 60);
         xWing.setCollideWorldBounds(true);
         xWing.setBodySize(40, 40);
 
         tieFighter = this.physics.add.sprite(400, 550, 'tie');
-        tieFighter.setDisplaySize(60, 60);   // ← mismo para el TIE
+        tieFighter.setDisplaySize(60, 60);
         tieFighter.setCollideWorldBounds(true);
 
+        // ── Grupos (antes que los colliders) ───────────────
         asteroides = this.physics.add.group();
-        this.time.addEvent({ delay: 1000, callback: generarAsteroide, callbackScope: this, loop: true });
-   
-        balas = this.physics.add.group();
-        this.input.keyboard.on('keydown-SPACE', () => {
-        if (juegoTerminado) return;
-        sonarDisparo();                    // ← aquí
-        let bala = balas.create(xWing.x, xWing.y - 30, 'bala');
-        bala.setVelocityY(-500);
-        bala.setDisplaySize(6, 16);
-    });  
-        this.physics.add.collider(balas, asteroides, (bala, asteroide) => {
-         bala.destroy();
-          asteroide.destroy();
-          sonarExplosion();                  // ← aquí
-          puntuacion += 50;
-          this.cameras.main.shake(100, 0.01);
-        }, null, this);
-        cursores = this.input.keyboard.createCursorKeys();
-        puntuacion = 0;
-        juegoTerminado = false;
+        balas      = this.physics.add.group();
 
+        // ── Estrella (después de los grupos) ───────────────
+        estrellaMuerte = this.physics.add.sprite(-200, -200, 'estrella');
+        estrellaMuerte.setDisplaySize(120, 120);
+        estrellaMuerte.setActive(false).setVisible(false);
+
+        // ── Colisiones (todo ya existe aquí) ───────────────
+        this.physics.add.collider(xWing, asteroides, chocarFrenazo, null, this);
+        this.physics.add.overlap(tieFighter, xWing, atraparJugador, null, this);
+        this.physics.add.collider(balas, asteroides, (bala, asteroide) => {
+            bala.destroy();
+            asteroide.destroy();
+            sonarExplosion();
+            puntuacion += 50;
+            this.cameras.main.shake(100, 0.01);
+        }, null, this);
+        this.physics.add.collider(balas, estrellaMuerte, golpearEstrella, null, this);
+
+        // ── Eventos ────────────────────────────────────────
+        this.time.addEvent({
+            delay: 1000, callback: generarAsteroide,
+            callbackScope: this, loop: true
+        });
+
+        this.input.keyboard.on('keydown-SPACE', () => {
+            if (juegoTerminado || juegoGanado) return;
+            sonarDisparo();
+            let bala = balas.create(xWing.x, xWing.y - 30, 'bala');
+            bala.setVelocityY(-500);
+            bala.setDisplaySize(6, 16);
+        });
+
+        // ── Estado inicial ─────────────────────────────────
+        cursores        = this.input.keyboard.createCursorKeys();
+        puntuacion      = 0;
+        vida            = 3;
+        juegoTerminado  = false;
+        juegoGanado     = false;
+        estrellaActiva  = false;
+        estrellaInvencible = false;
+        vidaEstrella    = 15;
+
+        // ── UI ─────────────────────────────────────────────
         textoPuntuacion = this.add.text(16, 16, 'Distancia: 0m', {
             fontSize: '24px', fill: '#fff', fontFamily: 'Courier'
         });
+        textoVida = this.add.text(16, 50, '❤️ ❤️ ❤️', {
+            fontSize: '24px', fontFamily: 'Courier'
+        });
+        textoVidaEstrella = this.add.text(400, 16, '', {
+            fontSize: '18px', fill: '#00ff00', fontFamily: 'Courier'
+        }).setOrigin(0.5).setVisible(false);
+
         textoGameOver = this.add.text(400, 260, 'GAME OVER', {
             fontSize: '48px', fill: '#ff0000', fontFamily: 'Courier'
         }).setOrigin(0.5).setVisible(false);
@@ -253,32 +417,38 @@ class GameScene extends Phaser.Scene {
             fontSize: '22px', fill: '#ffffff', fontFamily: 'Courier'
         }).setOrigin(0.5).setVisible(false);
 
-        btnMenu = this.add.text(400, 380, '← Volver al Menú', {
+        textoGanaste = this.add.text(400, 260, '¡VICTORIA!\nDestruiste la Estrella de la Muerte', {
+            fontSize: '32px', fill: '#FFE81F', fontFamily: 'Courier',
+            align: 'center', stroke: '#000', strokeThickness: 4
+        }).setOrigin(0.5).setVisible(false);
+
+        btnMenu = this.add.text(400, 390, '← Volver al Menú', {
             fontSize: '20px', fill: '#aaaaaa', fontFamily: 'Courier'
         }).setOrigin(0.5).setVisible(false).setInteractive({ useHandCursor: true });
 
         btnMenu.on('pointerover',  () => btnMenu.setStyle({ fill: '#FFE81F' }));
         btnMenu.on('pointerout',   () => btnMenu.setStyle({ fill: '#aaaaaa' }));
         btnMenu.on('pointerdown',  () => this.scene.start('MenuScene'));
-
-        this.physics.add.collider(xWing, asteroides, chocarFrenazo, null, this);
-        this.physics.add.overlap(tieFighter, xWing, atraparJugador, null, this);
     }
+
     update() {
-        if (juegoTerminado) {
+        if (juegoTerminado || juegoGanado) {
             if (cursores.space.isDown) reiniciarJuego.call(this);
             return;
         }
+
         fondo.tilePositionY -= velocidadFondo;
         puntuacion += 1;
         textoPuntuacion.setText('Distancia: ' + puntuacion + 'm');
 
+        // Movimiento X-Wing
         xWing.setVelocity(0);
         if (cursores.left.isDown)       xWing.setVelocityX(-300);
         else if (cursores.right.isDown) xWing.setVelocityX(300);
         if (cursores.up.isDown)         xWing.setVelocityY(-200);
         else if (cursores.down.isDown)  xWing.setVelocityY(200);
 
+        // IA del TIE Fighter
         if (tieFighter.x < xWing.x - 10)      tieFighter.setVelocityX(150);
         else if (tieFighter.x > xWing.x + 10) tieFighter.setVelocityX(-150);
         else                                   tieFighter.setVelocityX(0);
@@ -287,13 +457,24 @@ class GameScene extends Phaser.Scene {
         if (distanciaY > 80) tieFighter.setVelocityY(-50);
         else tieFighter.setVelocityY(xWing.body.velocity.y);
 
-        asteroides.children.iterate(function (a) {
-            if (a && a.y > 650) a.destroy();
-        });
+        // Limpiar objetos fuera de pantalla
+        asteroides.children.iterate(a => { if (a && a.y > 650) a.destroy(); });
+        balas.children.iterate(b => { if (b && b.y < -20) b.destroy(); });
+
+        // Activar Estrella de la Muerte a los 2000m
+        if (puntuacion >= 2000 && !estrellaActiva && !juegoGanado) {
+            activarEstrella(this);
+        }
+
+        // Rebotar estrella entre bordes
+        if (estrellaActiva && estrellaMuerte.active) {
+            if (estrellaMuerte.x < 80)       estrellaMuerte.setVelocityX(60);
+            else if (estrellaMuerte.x > 720) estrellaMuerte.setVelocityX(-60);
+        }
     }
 }
 
-// ── 6. CONFIG E INICIO (siempre al final) ─────────────────
+// ── 7. CONFIG E INICIO (siempre al final) ─────────────────
 const config = {
     type: Phaser.AUTO,
     width: 800,
